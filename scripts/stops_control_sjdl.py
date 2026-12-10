@@ -3,7 +3,7 @@ Module pour piloter les jeux (tirants) de l'orgue virtuel de Saint-Jean-de-Luz
 dans GrandOrgue via MIDI CC.
 
 Prerequis :
-- loopMIDI avec un port virtuel "loopMIDI Port 1"
+- un port virtuel "loopMIDI Port" (numero variable, cherche par prefixe)
 - GrandOrgue avec l'orgue Saint-Jean-de-Luz charge
 - MIDI-learn des jeux effectue avec les CC ci-dessous (canal 16)
 
@@ -62,13 +62,16 @@ CC_GENERAL_CANCEL = 63
 class Stops:
     """Gestionnaire de tirants (jeux) pour l'orgue virtuel."""
 
-    def __init__(self, midi_out, port_name='loopMIDI Port 1'):
+    def __init__(self, midi_out, port_name=None):
         """
         midi_out : soit un objet mido.ports.Output deja ouvert,
                    soit None (le module ouvre une connexion).
         """
         self._external_port = midi_out is not None
-        self._out = midi_out or mido.open_output(port_name)
+        if midi_out is None:
+            from environnement import port_loopmidi
+            midi_out = mido.open_output(port_name or port_loopmidi())
+        self._out = midi_out
 
     def toggle(self, stop_name):
         """Bascule un jeu (ON <-> OFF)."""

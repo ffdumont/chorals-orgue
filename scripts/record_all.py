@@ -6,6 +6,8 @@ sauvegarde en WAV puis convertit en MP3 via ffmpeg.
 import soundcard as sc
 import soundfile as sf
 import mido
+
+from environnement import ffmpeg, ouvrir_port_loopmidi, AUDIO_DIR, MIDI_DIR
 import numpy as np
 import subprocess
 import threading
@@ -13,11 +15,11 @@ import time
 import random
 import os
 
-OUT_DIR = r'D:/Projects/chorals-orgue/assets/audio'
+OUT_DIR = str(AUDIO_DIR)
 os.makedirs(OUT_DIR, exist_ok=True)
 
 SAMPLE_RATE = 48000
-FFMPEG = r'C:/Program Files/ffmpeg-7.0.2-essentials_build/bin/ffmpeg.exe'
+FFMPEG = ffmpeg()
 
 CC = {
     'GO_bourdon8': 22, 'GO_flute8': 21, 'GO_prestant4': 23,
@@ -63,7 +65,7 @@ def wav_to_mp3(wav_path, mp3_path):
 
 # ============ MIDI playback functions ============
 
-out = mido.open_output('loopMIDI Port 1')
+out = ouvrir_port_loopmidi()
 
 def cc(name):
     out.send(mido.Message('control_change', channel=15, control=CC[name], value=127))
@@ -177,14 +179,14 @@ def play_example3():
 
 # ============ Example 4: BWV 639 style (from MIDI file) ============
 def play_example4():
-    mid = mido.MidiFile(r'D:/Projects/chorals-orgue/assets/midi/exemple4.mid')
+    mid = mido.MidiFile(str(MIDI_DIR / 'exemple4.mid'))
     for msg in mid.play():
         if not msg.is_meta:
             out.send(msg)
 
 # ============ BWV 639 ============
 def play_bwv639():
-    mid = mido.MidiFile(r'D:/GrandOrgue/MIDI recordings/ich-ruf-zu-dir-orgue.mid')
+    mid = mido.MidiFile(str(MIDI_DIR / 'bwv639.mid'))
     for msg in mid.play():
         if not msg.is_meta:
             out.send(msg)

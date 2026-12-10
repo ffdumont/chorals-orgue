@@ -5,7 +5,7 @@ Enregistre BWV 572 Gravement sur l'orgue Begard (demo) en MP4
 Prerequis :
 - GrandOrgue ouvert avec l'orgue *Begard demo* charge
 - Tous les jeux Begard *eteints* au depart (pas de A.G. sur Begard demo)
-- loopMIDI Port 1 visible
+- port loopMIDI visible (cherche par prefixe, cf. environnement.py)
 - Ecran 2 non recouvert
 - Aucun son parasite
 """
@@ -13,11 +13,13 @@ import os
 import time
 import mido
 
+from environnement import ouvrir_port_loopmidi, MIDI_DIR, VIDEO_DIR
+
 from record_video import VideoRecorder
 from stops_control_begard import Stops, PRESETS, PRESET_COUPLERS
 
-OUT_DIR = r'D:/Projects/chorals-orgue/assets/video'
-MIDI_PATH = r'D:/Projects/chorals-orgue/assets/midi/bwv572_gravement.mid'
+OUT_DIR = str(VIDEO_DIR)
+MIDI_PATH = str(MIDI_DIR / 'bwv572_gravement.mid')
 OUT_NAME = 'bwv572_gravement_begard'
 TAIL_SECONDS = 5.0  # laisser mourir la reverbe sur l'accord final
 
@@ -30,7 +32,7 @@ CONTEMPLATIVE_PAUSE = 3.0  # pause apres registration complete, avant la musique
 
 def main():
     os.makedirs(OUT_DIR, exist_ok=True)
-    out = mido.open_output('loopMIDI Port 1')
+    out = ouvrir_port_loopmidi()
     time.sleep(0.3)
     stops = Stops(out)
 

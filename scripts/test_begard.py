@@ -19,6 +19,8 @@ Usage :
 """
 import argparse
 import mido
+
+from environnement import ouvrir_port_loopmidi
 import time
 
 from stops_control_begard import Stops, CC_STOPS
@@ -145,7 +147,7 @@ def main():
                         help='Tester uniquement un groupe')
     args = parser.parse_args()
 
-    out = mido.open_output('loopMIDI Port 1')
+    out = ouvrir_port_loopmidi()
     time.sleep(0.3)
     stops_ctrl = Stops(out)
 

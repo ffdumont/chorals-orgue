@@ -7,6 +7,8 @@ Requiert l'orgue Saint-Jean-de-Luz charge dans GrandOrgue,
 avec le mapping MIDI decrit dans stops_control_sjdl.py.
 """
 import mido
+
+from environnement import ouvrir_port_loopmidi
 import time
 import random
 
@@ -37,7 +39,7 @@ def chord(out, ch, notes, dur, art=0.92):
 
 def run():
     random.seed(11)
-    out = mido.open_output('loopMIDI Port 1')
+    out = ouvrir_port_loopmidi()
     stops = Stops(out)
 
     time.sleep(2)

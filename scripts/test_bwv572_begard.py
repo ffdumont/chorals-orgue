@@ -4,7 +4,7 @@ sur Begard avec le preset 'plein_jeu' (5 jeux GO + 2 jeux Pedale + I/P).
 
 Prerequis :
 - GrandOrgue ouvert avec l'orgue *Begard demo* charge (pas Saint-Jean-de-Luz !)
-- loopMIDI Port 1 visible
+- port loopMIDI visible (cherche par prefixe, cf. environnement.py)
 - son systeme audible
 
 Usage :
@@ -15,9 +15,11 @@ import argparse
 import time
 import mido
 
+from environnement import ouvrir_port_loopmidi, MIDI_DIR
+
 from stops_control_begard import Stops, PRESETS, PRESET_COUPLERS
 
-MIDI_PATH = r'D:/Projects/chorals-orgue/assets/midi/bwv572_gravement.mid'
+MIDI_PATH = str(MIDI_DIR / 'bwv572_gravement.mid')
 
 
 def main():
@@ -26,7 +28,7 @@ def main():
                         help='Duree max en secondes (defaut 120)')
     args = parser.parse_args()
 
-    out = mido.open_output('loopMIDI Port 1')
+    out = ouvrir_port_loopmidi()
     time.sleep(0.3)
     stops = Stops(out)
 

@@ -26,7 +26,9 @@ import mido
 ROOT = Path(__file__).resolve().parent.parent
 MIDI_DIR = ROOT / "assets" / "midi"
 SCORES_DIR = ROOT / "assets" / "scores"
-MUSESCORE_CLI = Path(r"C:/Program Files/MuseScore 4/bin/MuseScore4.exe")
+from environnement import musescore
+
+MUSESCORE_CLI = Path(musescore())
 
 # MIDI keys we want to (pre)render. Each <key>.mid must live in assets/midi/.
 MIDI_KEYS = [

@@ -5,7 +5,7 @@ WASAPI loopback, puis mux en MP4.
 
 Prerequis :
     - GrandOrgue ouvert, orgue Saint-Jean-de-Luz charge, sur l'ecran 2
-    - loopMIDI tournant, port "loopMIDI Port 1" visible
+    - port loopMIDI visible (cherche par prefixe, cf. environnement.py)
     - ecran 2 non recouvert par d'autres fenetres
     - aucun son parasite ne doit jouer pendant l'execution
 
@@ -16,13 +16,14 @@ import os
 import random
 import time
 
+from environnement import ouvrir_port_loopmidi, VIDEO_DIR, SYNC_DIR as _SYNC, MIDI_DIR as _MIDI
 from record_video import VideoRecorder
 from stops_control_sjdl import (Stops, CC_STOPS, CC_COUPLERS, STOPS_CHANNEL,
                                  PRESETS, PRESET_COUPLERS)
 
-OUT_DIR = r'D:/Projects/chorals-orgue/assets/video'
-SYNC_DIR = r'D:/Projects/chorals-orgue/assets/sync'
-MIDI_DIR = r'D:/Projects/chorals-orgue/assets/midi'
+OUT_DIR = str(VIDEO_DIR)
+SYNC_DIR = str(_SYNC)
+MIDI_DIR = str(_MIDI)
 os.makedirs(OUT_DIR, exist_ok=True)
 os.makedirs(SYNC_DIR, exist_ok=True)
 
@@ -37,7 +38,7 @@ CC = {
 
 # ============ MIDI playback ============
 
-out = mido.open_output('loopMIDI Port 1')
+out = ouvrir_port_loopmidi()
 
 def cc(name):
     # Accepte soit un alias de CC (ci-dessus), soit un nom direct de CC_STOPS
@@ -172,25 +173,25 @@ def play_example3():
     nof(0, 53); nof(1, 69)
 
 def play_example4():
-    mid = mido.MidiFile(r'D:/Projects/chorals-orgue/assets/midi/exemple4.mid')
+    mid = mido.MidiFile(os.path.join(MIDI_DIR, 'exemple4.mid'))
     for msg in mid.play():
         if not msg.is_meta:
             out.send(msg)
 
 def play_bwv639():
-    mid = mido.MidiFile(r'D:/GrandOrgue/MIDI recordings/ich-ruf-zu-dir-orgue.mid')
+    mid = mido.MidiFile(os.path.join(MIDI_DIR, 'bwv639.mid'))
     for msg in mid.play():
         if not msg.is_meta:
             out.send(msg)
 
 def play_bwv572_gravement():
-    mid = mido.MidiFile(r'D:/Projects/chorals-orgue/assets/midi/bwv572_gravement.mid')
+    mid = mido.MidiFile(os.path.join(MIDI_DIR, 'bwv572_gravement.mid'))
     for msg in mid.play():
         if not msg.is_meta:
             out.send(msg)
 
 def play_bwv939():
-    mid = mido.MidiFile(r'D:/Projects/chorals-orgue/assets/midi/bwv939.mid')
+    mid = mido.MidiFile(os.path.join(MIDI_DIR, 'bwv939.mid'))
     for msg in mid.play():
         if not msg.is_meta:
             out.send(msg)

@@ -28,7 +28,9 @@ import numpy as np
 import soundcard as sc
 import soundfile as sf
 
-FFMPEG = r'C:/Program Files/ffmpeg-7.0.2-essentials_build/bin/ffmpeg.exe'
+from environnement import ffmpeg, port_loopmidi
+
+FFMPEG = ffmpeg()
 SAMPLE_RATE = 48000
 
 
@@ -222,13 +224,13 @@ class VideoRecorder:
         return out_path
 
 
-def _play_midi_file(path, port_name='loopMIDI Port 1', preset=None):
+def _play_midi_file(path, port_name=None, preset=None):
     """Mini-lecteur pour l'usage CLI. Pour les scripts avances, utiliser
     directement VideoRecorder et jouer le MIDI depuis le script appelant."""
     import mido
     from stops_control_sjdl import Stops, PRESETS
 
-    out = mido.open_output(port_name)
+    out = mido.open_output(port_name or port_loopmidi())
     stops = None
     if preset:
         stops = Stops(out)

@@ -15,7 +15,7 @@ Le flux complet ressemble à ceci :
 
 ```mermaid
 flowchart TD
-    A["Script Python<br/>(mido)"] -->|"MIDI<br/>(notes + CC jeux)"| B["loopMIDI Port<br/>(pilote virtuel)"]
+    A["Script Python<br/>(mido)"] -->|"MIDI<br/>(notes + CC jeux)"| B["loopMIDI Port<br/>(port virtuel Windows MIDI Services)"]
     B -->|"MIDI<br/>(entrée virtuelle)"| C["GrandOrgue<br/>+ orgue Saint-Jean-de-Luz"]
     C -->|audio| D["Sortie audio système<br/>(WASAPI)"]
     D -->|loopback| E["Script Python<br/>(soundcard + ffmpeg → MP3)"]
@@ -24,7 +24,7 @@ flowchart TD
 Chaque composant a un rôle précis :
 
 - **Script Python** génère des événements MIDI (notes + changements de registration)
-- **loopMIDI** est un pilote virtuel qui crée un port MIDI d'un côté *Sortie*, consommé de l'autre côté comme *Entrée*
+- **loopMIDI Port** est un port MIDI virtuel (bouclage de Windows MIDI Services) : ce qui entre d'un côté comme *Sortie* ressort de l'autre comme *Entrée*
 - **GrandOrgue** reçoit ces événements, joue les sons via la banque d'échantillons
 - Un second script Python **capture la sortie audio** du système via WASAPI loopback, et encode en MP3
 
@@ -34,9 +34,10 @@ Chaque composant a un rôle précis :
 
 Sampler open-source pour orgues virtuels, équivalent gratuit de Hauptwerk.
 
-- **Version** : 3.17.1-1
+- **Version** : 3.17.3-1
 - **Téléchargement** : [grandorgue.org](https://www.grandorgue.org/) ou [GitHub Releases](https://github.com/GrandOrgue/grandorgue/releases)
-- **Emplacement local** : `D:/GrandOrgue/` (application) et données utilisateur (cache, settings) au même endroit
+- **Emplacement local** : `D:/GrandOrgue/` : l'application (`bin/`, `lib/`, `share/`) et les données (`Organs/`, `Data/`, `Settings/`, `Cache/`…) dans le même dossier
+- **Audio** : sortie par DirectSound. Le pilote ASIO Realtek est désactivé dans la configuration de GrandOrgue (`RtAudio.asio.Enabled=N`, `PortAudio.Enabled=N`), car il le faisait planter au démarrage
 
 ### Orgue Saint-Jean-de-Luz (Choeur)
 
@@ -45,7 +46,8 @@ Banque d'échantillons libre de Piotr Grabowski enregistrée sur l'orgue de chœ
 - **Source** : [piotrgrabowski.pl](https://piotrgrabowski.pl/) — version gratuite, téléchargement via panier (0€)
 - **Format** : Hauptwerk (utilisable dans GrandOrgue avec l'ODF GrandOrgue fourni à part sur la [page des versions GrandOrgue](https://piotrgrabowski.pl/grandorgue-versions/))
 - **Taille** : ~7 GB compressés, ~14 GB extraits
-- **Emplacement local** : `D:/OrganSamples/Saint-Jean-de-Luz (choeur).organ`
+- **Emplacement local** : `D:/GrandOrgue/Organs/Saint-Jean-de-Luz (choeur).organ`
+- **Réglages de chargement** : 16 bits + compression sans perte, soit environ 5,4 Go de mémoire au lieu de 13,9 Go en 24 bits
 
 **Composition de l'instrument** :
 
@@ -57,28 +59,25 @@ Banque d'échantillons libre de Piotr Grabowski enregistrée sur l'orgue de chœ
 
 L'instrument comporte également trois couplers (I/P, II/P, II/I) et dispose de trois canaux audio (front, rear, dry) pour la spatialisation.
 
-### loopMIDI
+### Port MIDI virtuel (Windows MIDI Services)
 
-Pilote qui crée des ports MIDI virtuels sur Windows. Gratuit.
+Windows 11 fournit désormais sa propre pile MIDI, **Windows MIDI Services**, qui sait créer des ports virtuels en bouclage. Elle remplace le logiciel loopMIDI utilisé au début du projet (et son piège : sous Windows 11 24H2, les ports loopMIDI restaient invisibles tant que le service `midisrv` n'avait pas été redémarré).
 
-- **Source** : [tobias-erichsen.de/software/loopmidi.html](https://www.tobias-erichsen.de/software/loopmidi.html)
-- **Version utilisée** : 1.0.16.27
-- **Port créé** : `loopMIDI Port` (apparaît sous le nom `loopMIDI Port 0` en entrée et `loopMIDI Port 1` en sortie dans certains logiciels)
-
-**Attention Windows 11** : sur Windows 11 24H2 et ultérieurs, le nouveau service Windows MIDI Service peut masquer les ports loopMIDI. Si les ports ne sont pas visibles, redémarrer le service :
+- **Composants** : *Windows MIDI Services Runtime and Tools* ([GitHub microsoft/MIDI](https://github.com/microsoft/MIDI/releases))
+- **Port créé**, une fois pour toutes (il est enregistré dans la configuration MIDI et revient après chaque redémarrage) :
 
 ```powershell
-Restart-Service -Name midisrv -Force
+midi.exe basic-loopback create --name "loopMIDI Port" --save-to-config
 ```
 
-Cela force la ré-énumération des ports MIDI au niveau du système.
+Le nom `loopMIDI Port` a été gardé pour que la configuration de GrandOrgue reste valable. Côté Python, mido le voit avec un **numéro qui varie** (`loopMIDI Port 1`, `loopMIDI Port 2`…) selon l'ordre d'énumération des ports : les scripts le cherchent donc par son préfixe (`scripts/environnement.py`).
 
-### Python 3 + mido
+### Python et uv
 
-Librairie MIDI pour Python. Installation :
+Les scripts tournent sous Python 3.12, géré par [uv](https://docs.astral.sh/uv/). Les dépendances (mido, python-rtmidi, soundcard, soundfile, numpy, bibliothèques Google…) sont déclarées dans `pyproject.toml` ; uv crée l'environnement au premier lancement :
 
 ```bash
-pip install mido python-rtmidi soundcard soundfile
+uv run scripts/play_midi.py assets/midi/exemple4.mid --stops fonde
 ```
 
 ## Configuration MIDI de GrandOrgue
@@ -149,7 +148,7 @@ Un backup manuel est recommandé : copier ce fichier ailleurs pour pouvoir resta
 
 Les scripts sont dans le dossier [`/scripts`](https://github.com/ffdumont/chorals-orgue/tree/main/scripts) du repo :
 
-### `stops_control.py`
+### `stops_control_sjdl.py` (et `stops_control_begard.py`)
 
 Module réutilisable qui définit la table `CC_STOPS` (mapping nom → numéro de CC) et la classe `Stops` pour basculer les jeux. Expose aussi des presets (`doux`, `fonde`, `plein_jeu`).
 
@@ -158,7 +157,7 @@ Module réutilisable qui définit la table `CC_STOPS` (mapping nom → numéro d
 Joueur simple d'un fichier MIDI. Optionnellement tire une registration prédéfinie avant la lecture :
 
 ```bash
-python play_midi.py chorale.mid --stops doux
+uv run scripts/play_midi.py chorale.mid --stops doux
 ```
 
 ### `humanize.py`
@@ -166,7 +165,7 @@ python play_midi.py chorale.mid --stops doux
 Applique un jitter d'attaque et une articulation légère à un fichier MIDI pour éviter l'effet mécanique :
 
 ```bash
-python humanize.py source.mid sortie.mid --jitter 10 --articulation 0.08
+uv run scripts/humanize.py source.mid sortie.mid --jitter 10 --articulation 0.08
 ```
 
 ### `demo_registration.py`
@@ -204,9 +203,10 @@ Pour répliquer ce setup sur une machine Windows :
 
 1. **Installer les logiciels** :
    - GrandOrgue (lien ci-dessus)
-   - loopMIDI (créer un port `loopMIDI Port`)
-   - Python 3.10+ avec `pip install mido python-rtmidi soundcard soundfile`
-   - ffmpeg (pour l'encodage MP3, optionnel si on ne fait que jouer)
+   - Windows MIDI Services, puis créer le port `loopMIDI Port` (commande ci-dessus)
+   - uv (`winget install astral-sh.uv`) : il installe lui-même Python 3.12 et les dépendances
+   - ffmpeg (`winget install Gyan.FFmpeg.Essentials`, pour l'encodage, optionnel si on ne fait que jouer)
+   - MuseScore 4 (`winget install Musescore.Musescore`, pour les partitions, optionnel)
 
 2. **Télécharger et extraire** la banque Saint-Jean-de-Luz Choeur depuis piotrgrabowski.pl (le fichier audio de 7 GB + l'ODF GrandOrgue).
 
@@ -221,6 +221,6 @@ Pour répliquer ce setup sur une machine Windows :
 6. **Cloner le repo** et exécuter les scripts :
    ```bash
    git clone https://github.com/ffdumont/chorals-orgue.git
-   cd chorals-orgue/scripts
-   python play_midi.py ../assets/midi/exemple4.mid --stops fonde
+   cd chorals-orgue
+   uv run scripts/play_midi.py assets/midi/exemple4.mid --stops fonde
    ```

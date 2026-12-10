@@ -1,5 +1,5 @@
 """
-Joueur MIDI simple : envoie un fichier .mid au port loopMIDI Port 1.
+Joueur MIDI simple : envoie un fichier .mid au port loopMIDI (cherche par prefixe).
 
 Usage :
     python play_midi.py chemin/vers/fichier.mid
@@ -12,11 +12,12 @@ import argparse
 import mido
 import time
 
+from environnement import port_loopmidi
 from stops_control_sjdl import Stops, PRESETS, PRESET_COUPLERS
 
 
-def play(path, port_name='loopMIDI Port 1', preset=None):
-    out = mido.open_output(port_name)
+def play(path, port_name=None, preset=None):
+    out = mido.open_output(port_name or port_loopmidi())
 
     if preset:
         if preset not in PRESETS:
@@ -52,7 +53,7 @@ def play(path, port_name='loopMIDI Port 1', preset=None):
 if __name__ == '__main__':
     p = argparse.ArgumentParser()
     p.add_argument('midi', help='chemin vers le fichier MIDI')
-    p.add_argument('--port', default='loopMIDI Port 1')
+    p.add_argument('--port', default=None, help='nom du port (defaut : premier "loopMIDI Port")')
     p.add_argument('--stops', default=None,
                    help='preset de registration (doux, fonde, plein_jeu, grand_plein_jeu)')
     args = p.parse_args()

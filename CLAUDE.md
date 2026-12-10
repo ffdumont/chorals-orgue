@@ -20,10 +20,11 @@ L'utilisateur est **@ffdumont** (François Dumont, francois.dumont1@gmail.com), 
 
 - **Jekyll 4** avec `remote_theme: just-the-docs/just-the-docs`
 - **Giscus** pour les commentaires (nécessite auth GitHub pour poster)
-- **Python 3.10+** pour les scripts (pas d'environnement virtuel spécifique)
+- **Python 3.12 géré par uv** : dépendances déclarées dans `pyproject.toml` (verrouillées par `uv.lock`), environnement `.venv/` (gitignoré) créé par `uv sync` ou au premier `uv run`. Jamais de `pip install`. Python 3.12 car `python-rtmidi` n'a pas de wheel précompilée pour les versions suivantes.
 - Dépendances Python : `mido`, `python-rtmidi`, `soundcard`, `soundfile`, `numpy`, `pyyaml`, `google-api-python-client`, `google-auth-oauthlib`, `google-auth-httplib2`
-- **ffmpeg** (`C:/Program Files/ffmpeg-7.0.2-essentials_build/bin/ffmpeg.exe`) : capture écran (gdigrab) + mux audio/vidéo
-- **MuseScore 4** (`C:/Program Files/MuseScore 4/bin/MuseScore4.exe`) : génère les PNG de partitions depuis MIDI
+- **ffmpeg** (winget `Gyan.FFmpeg.Essentials`, dans le PATH) : capture écran (gdigrab) + mux audio/vidéo
+- **MuseScore 4** (winget `Musescore.Musescore`, `C:/Program Files/MuseScore 4/bin/MuseScore4.exe`) : génère les PNG de partitions depuis MIDI
+- **Aucun chemin propre à la machine dans les scripts** : tout passe par `scripts/environnement.py` (racine du dépôt, ffmpeg, MuseScore, port loopMIDI). Variables d'environnement `FFMPEG`, `MUSESCORE`, `LOOPMIDI_PORT` pour forcer une valeur.
 - **gcloud** CLI installé pour gérer le projet GCP `chorals-orgue-yt` (auth `francois.dumont1@gmail.com`)
 
 ## Arborescence
@@ -43,7 +44,9 @@ chorals-orgue/
 │   ├── midi/*.mid          # Fichiers MIDI sources
 │   └── video/              # MP4 de capture locale (GITIGNORÉ — YouTube est la source de vérité)
 └── scripts/
-    ├── stops_control.py        # Module : table CC_STOPS + classe Stops
+    ├── environnement.py        # Réglages machine : chemins, ffmpeg, MuseScore, port loopMIDI
+    ├── stops_control_sjdl.py   # Module : table CC_STOPS + classe Stops (Saint-Jean-de-Luz)
+    ├── stops_control_begard.py # Idem pour l'orgue de Bégard
     ├── play_midi.py            # CLI : joue un .mid sur loopMIDI
     ├── humanize.py             # Applique jitter + articulation à un .mid
     ├── demo_registration.py    # Démo avec registration dynamique
@@ -64,26 +67,27 @@ Ces éléments sont **obligatoires pour faire tourner les scripts** mais ne sont
 
 ### GrandOrgue + orgue Saint-Jean-de-Luz
 
-- **GrandOrgue** installé à `D:/GrandOrgue/` (app + données utilisateur)
-- **Orgue Saint-Jean-de-Luz (Choeur)** à `D:/OrganSamples/Saint-Jean-de-Luz (choeur).organ` (~14 GB de samples)
+- **GrandOrgue 3.17** installé à `D:/GrandOrgue/` : programme (`bin/`, `lib/`, `share/`) et données dans le même dossier (`Organs/`, `Data/`, `Settings/`, `Cache/`, `Combinations/`, `Organ packages/`, `MIDI recordings/`, `Audio recordings/`)
+- **Orgue Saint-Jean-de-Luz (Choeur)** à `D:/GrandOrgue/Organs/Saint-Jean-de-Luz (choeur).organ` (~14 GB de samples ; réglé en 16 bits + compression sans perte, ~5,4 Go en mémoire)
 - Banque gratuite de Piotr Grabowski ([piotrgrabowski.pl/saint-jean-de-luz-choeur](https://piotrgrabowski.pl/saint-jean-de-luz-choeur/))
-- Backup config MIDI : `D:/GrandOrgue/Data/backup-midi-mapping.cmb`
+- Backup config MIDI : `D:/GrandOrgue/Settings/backup-midi-mapping-sjdl.cmb`
+- **Pilote ASIO Realtek désactivé dans GrandOrgue** (`RtAudio.asio.Enabled=N`, `PortAudio.Enabled=N`) : il faisait planter GrandOrgue au démarrage. Sortie par RtAudio DirectSound.
 
-### loopMIDI
+### Port MIDI virtuel « loopMIDI Port »
 
-- Pilote de ports MIDI virtuels
-- Port configuré : `loopMIDI Port` (apparaît comme `loopMIDI Port 0` en entrée et `loopMIDI Port 1` en sortie)
-- **Bug Windows 11** : sur 24H2+, les ports sont invisibles tant que `midisrv` n'a pas été redémarré après création. Commande : `powershell -Command "Restart-Service -Name midisrv -Force"` (non destructif, peut être lancé à tout moment).
+- Fourni par **Windows MIDI Services** (bouclage « basic loopback » nommé `loopMIDI Port`, créé par `midi.exe basic-loopback create --name "loopMIDI Port" --save-to-config`), qui remplace le logiciel loopMIDI. Persistant après redémarrage, sans le piège `midisrv` de loopMIDI.
+- Le nom vu par mido porte un **numéro variable** (`loopMIDI Port 1`, `loopMIDI Port 2`…) selon l'ordre dans lequel Windows énumère les ports : les scripts le cherchent par préfixe (`environnement.port_loopmidi()`). Ne jamais l'écrire en dur.
+- GrandOrgue, lui, retire le numéro (« noms logiques ») : sa configuration MIDI n'en dépend pas.
 
 ### Google Cloud / YouTube Data API
 
 - Projet GCP : `chorals-orgue-yt` (créé via `gcloud projects create`)
 - API activée : `youtube.googleapis.com`
-- OAuth consent : app en mode **External + Testing**, user `francois.dumont1@gmail.com` ajouté comme test user
+- OAuth consent : app en mode **External + Testing**, user `francois.dumont1@gmail.com` ajouté comme test user. En mode Testing, le refresh token expire au bout de 7 jours : `invalid_grant` au `--check` → supprimer `scripts/token.json` et refaire le premier login.
 - OAuth client type **Desktop app**, credentials téléchargés dans `scripts/client_secret.json`
 - Scope utilisé : `https://www.googleapis.com/auth/youtube` (upload + delete + manage)
 - Quota : 10 000 units/jour (un upload = 1600 units, largement suffisant)
-- Premier login : `python youtube_auth.py` ouvre le navigateur. Choisir **la chaîne "Chorals d'orgue"** (pas le compte personnel) dans le sélecteur. Warning "app non vérifiée" normal : Advanced → Go to ... (unsafe).
+- Premier login : `uv run scripts/youtube_auth.py` ouvre (vérification : `uv run scripts/youtube_auth.py --check`) le navigateur. Choisir **la chaîne "Chorals d'orgue"** (pas le compte personnel) dans le sélecteur. Warning "app non vérifiée" normal : Advanced → Go to ... (unsafe).
 
 ## Mappings MIDI (cœur du projet)
 
@@ -92,7 +96,7 @@ Ces éléments sont **obligatoires pour faire tourner les scripts** mais ne sont
 - Pédale = canal MIDI 1 (mido `channel=0`)
 - Récit = non mappé
 
-**Jeux** : tous sur canal MIDI 16 (mido `channel=15`), Control Change avec valeur 127 (toggle ON/OFF à chaque envoi). Liste complète dans [scripts/stops_control.py](scripts/stops_control.py) et documentée dans [pieces/setup-technique.md](pieces/setup-technique.md).
+**Jeux** : tous sur canal MIDI 16 (mido `channel=15`), Control Change avec valeur 127 (toggle ON/OFF à chaque envoi). Liste complète dans [scripts/stops_control_sjdl.py](scripts/stops_control_sjdl.py) et documentée dans [pieces/setup-technique.md](pieces/setup-technique.md).
 
 Extrait rapide :
 - CC 20-26 = jeux Grand Orgue (Bourdon 16, Flûte harm. 8, Bourdon 8, Prestant 4, Quinte 2 2/3, Doublette 2, Tierce 1 3/5)
@@ -112,28 +116,25 @@ Les coordonnées sont codées en dur dans `record_video.py` (constantes `SCREEN_
 ### Jouer un MIDI via GrandOrgue
 
 ```bash
-cd scripts
-python play_midi.py ../assets/midi/exemple4.mid --stops fonde
+uv run scripts/play_midi.py assets/midi/exemple4.mid --stops fonde
 ```
 
-Prérequis : GrandOrgue ouvert avec l'orgue chargé, loopMIDI tournant, port visible (voir bug Win11 ci-dessus).
+Prérequis : GrandOrgue ouvert avec l'orgue chargé, port `loopMIDI Port` présent (Windows MIDI Services, voir ci-dessus).
 
 ### Regénérer toutes les vidéos des exemples BWV 639
 
 ```bash
-cd scripts
-python record_all_videos.py                          # les 5 pistes
-python record_all_videos.py exemple4 bwv639          # ou seulement celles-ci
+uv run scripts/record_all_videos.py                  # les 5 pistes
+uv run scripts/record_all_videos.py exemple4 bwv639  # ou seulement celles-ci
 ```
 
-Durée ~5-6 min pour les 5. Résultat dans `assets/video/` (gitignoré). Prérequis : GrandOrgue sur écran 2 non-recouvert, loopMIDI ok, silence total. Le script inclut un **warmup GrandOrgue** pour éviter que le premier chord tombe avant que le moteur audio soit actif.
+Durée ~5-6 min pour les 5. Résultat dans `assets/video/` (gitignoré). Prérequis : GrandOrgue sur écran 2 non-recouvert, port loopMIDI présent, silence total. Le script inclut un **warmup GrandOrgue** pour éviter que le premier chord tombe avant que le moteur audio soit actif.
 
 ### Uploader une vidéo sur YouTube
 
 ```bash
-cd scripts
-python upload_youtube.py \
-  --file ../assets/video/exemple4.mp4 \
+uv run scripts/upload_youtube.py \
+  --file assets/video/exemple4.mp4 \
   --key exemple4 \
   --title "BWV 639 — Exemple 4 : la basse pizzicato" \
   --description "..." \
@@ -145,9 +146,8 @@ Privacy par défaut = `unlisted`. Le mapping est écrit dans `scripts/video_ids.
 ### Mettre à jour les pages markdown avec les iframes YouTube
 
 ```bash
-cd scripts
-python update_embeds.py --dry-run     # preview
-python update_embeds.py               # applique
+uv run scripts/update_embeds.py --dry-run     # preview
+uv run scripts/update_embeds.py               # applique
 ```
 
 Cherche les `<audio>` référençant `/assets/audio/<key>.mp3` et les remplace par une iframe YouTube (aspect ratio 16:9 responsive) pointant vers l'ID correspondant dans `video_ids.yml`. Idempotent pour les `<audio>` non encore remplacés. Pour remplacer une iframe existante par un nouvel ID (re-capture), éditer la page markdown à la main.
@@ -157,9 +157,9 @@ Cherche les `<audio>` référençant `/assets/audio/<key>.mp3` et les remplace p
 1. Placer le fichier MIDI dans `assets/midi/`
 2. Générer la partition PNG : `"C:/Program Files/MuseScore 4/bin/MuseScore4.exe" fichier.mid -o fichier.png -T 10` (crée `fichier-1.png` pour la page 1). L'option `-T 10` recadre automatiquement l'image au contenu musical avec une marge de 10px — sans elle, MuseScore exporte la page A4 complète et laisse beaucoup de blanc sous la musique dans le wiki.
 3. Ajouter la page Markdown dans `pieces/` avec un bloc `<audio controls><source src="/chorals-orgue/assets/audio/<key>.mp3">...</audio>` + `![partition]()`. Le bloc `<audio>` est un placeholder qui sera remplacé par l'iframe à l'étape suivante.
-4. Capturer la vidéo : adapter `record_all_videos.py` (ajouter une fonction `play_<key>()` + une ligne dans la liste `examples`) puis `python record_all_videos.py <key>`.
-5. Uploader : `python upload_youtube.py --file ../assets/video/<key>.mp4 --key <key> --title "..." --description "..."`.
-6. Remplacer les `<audio>` par des iframes : `python update_embeds.py`.
+4. Capturer la vidéo : adapter `record_all_videos.py` (ajouter une fonction `play_<key>()` + une ligne dans la liste `examples`) puis `uv run scripts/record_all_videos.py <key>`.
+5. Uploader : `uv run scripts/upload_youtube.py --file assets/video/<key>.mp4 --key <key> --title "..." --description "..."`.
+6. Remplacer les `<audio>` par des iframes : `uv run scripts/update_embeds.py`.
 7. Commit + push → GitHub Pages rebuild automatique (~1-2 min).
 
 ## Commit / déploiement
@@ -186,8 +186,8 @@ Le push sur `main` déclenche le rebuild GitHub Pages automatiquement.
 - **Session RDP** : après une session Bureau à distance, le driver audio est parfois "perdu" par GrandOrgue. Solution : Audio/MIDI > Audio Settings > OK (force la réinitialisation).
 - **Disque C: tendu** : éviter de stocker de nouveaux gros fichiers sur C:. Les échantillons d'orgue et les données GrandOrgue doivent rester sur D:.
 - **Cold start audio GrandOrgue** : le tout premier chord après ouverture peut tomber avant que le moteur audio soit actif. `record_all_videos.py` inclut un warmup (C4 bref sur Flûte 8) pour éviter une capture muette.
-- **Iframe YouTube en `file://`** : un embed YouTube ouvert via `file:///...` peut échouer avec "Erreur 153" (Referer manquant). Pour tester en local, servir via `python -m http.server`.
-- **OAuth scope** : si un script YouTube échoue avec `insufficient authentication scopes`, c'est que `scripts/token.json` a été obtenu avec un scope trop étroit. Supprimer `token.json` et relancer `python youtube_auth.py` pour reauthoriser avec le scope complet (`youtube`).
+- **Iframe YouTube en `file://`** : un embed YouTube ouvert via `file:///...` peut échouer avec "Erreur 153" (Referer manquant). Pour tester en local, servir via `uv run python -m http.server`.
+- **OAuth scope** : si un script YouTube échoue avec `insufficient authentication scopes`, c'est que `scripts/token.json` a été obtenu avec un scope trop étroit. Supprimer `token.json` et relancer `uv run scripts/youtube_auth.py` pour reauthoriser avec le scope complet (`youtube`).
 
 ## Liens utiles
 

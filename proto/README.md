@@ -8,7 +8,7 @@ synchronisation avec la video YouTube.
 
 ```bash
 cd proto
-python -m http.server 8000
+uv run python -m http.server 8000
 ```
 
 Puis ouvrir <http://localhost:8000/bwv572_sync.html>.
@@ -25,7 +25,7 @@ pour le MusicXML echouent si la page est ouverte en `file://`.
   -o bwv572_gravement.musicxml
 
 # 2. timemap (onsets en secondes)
-python build_timemap.py
+uv run build_timemap.py
 ```
 
 ## Calibration

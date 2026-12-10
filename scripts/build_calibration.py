@@ -26,7 +26,9 @@ ROOT = Path(__file__).resolve().parent.parent
 MIDI_PATH = ROOT / "assets" / "midi" / "calibration_scale.mid"
 WAV_PATH = ROOT / "assets" / "audio" / "calibration_scale.wav"
 MP3_PATH = ROOT / "assets" / "audio" / "calibration_scale.mp3"
-FFMPEG = Path(r"C:/Program Files/ffmpeg-7.0.2-essentials_build/bin/ffmpeg.exe")
+from environnement import ffmpeg
+
+FFMPEG = Path(ffmpeg())
 
 # C major scale C4 -> C5
 MIDI_NOTES = [60, 62, 64, 65, 67, 69, 71, 72]

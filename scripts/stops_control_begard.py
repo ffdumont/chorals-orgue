@@ -3,7 +3,7 @@ Module pour piloter les jeux de l'orgue virtuel de Begard (Mutin 1899, demo grat
 dans GrandOrgue via MIDI CC.
 
 Prerequis :
-- loopMIDI avec un port virtuel "loopMIDI Port 1"
+- un port virtuel "loopMIDI Port" (numero variable, cherche par prefixe)
 - GrandOrgue avec l'orgue Begard (demo) charge
 - MIDI-learn des jeux effectue avec les CC ci-dessous (canal 16)
 
@@ -72,9 +72,12 @@ CC_GENERAL_CANCEL = 63
 class Stops:
     """Gestionnaire de tirants pour Begard."""
 
-    def __init__(self, midi_out, port_name='loopMIDI Port 1'):
+    def __init__(self, midi_out, port_name=None):
         self._external_port = midi_out is not None
-        self._out = midi_out or mido.open_output(port_name)
+        if midi_out is None:
+            from environnement import port_loopmidi
+            midi_out = mido.open_output(port_name or port_loopmidi())
+        self._out = midi_out
 
     def toggle(self, stop_name):
         if stop_name not in CC_STOPS:

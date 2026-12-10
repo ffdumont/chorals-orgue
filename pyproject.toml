@@ -1,0 +1,19 @@
+[project]
+name = "chorals-orgue"
+version = "0.1.0"
+description = "Scripts du site Chorals d'orgue : pilotage de GrandOrgue, capture video, partitions, envoi YouTube"
+requires-python = "==3.12.*"
+dependencies = [
+    "mido",
+    "python-rtmidi",
+    "soundcard",
+    "soundfile",
+    "numpy",
+    "pyyaml",
+    "google-api-python-client",
+    "google-auth-oauthlib",
+    "google-auth-httplib2",
+]
+
+[tool.uv]
+package = false
