@@ -9,6 +9,13 @@ permalink: /journal/
 
 Cette page recense les ajouts et modifications notables apportés au wiki : nouvelles pièces, refontes de pages, ajustements techniques. Les entrées sont listées de la plus récente à la plus ancienne.
 
+## 2026-12-11
+
+### Assistant d'harmonie temps réel (outil, issue #1)
+
+- Nouveau script [scripts/harmonie.py](https://github.com/ffdumont/chorals-orgue/blob/main/scripts/harmonie.py) pour étudier les accords sur l'orgue de Saint-Jean-de-Luz avec un seul clavier MIDI et sans pédalier : main droite au Grand Orgue, main gauche au Récit, Soubasse qui suit la fondamentale de l'accord, et affichage en console de l'accord reconnu (nom en français, renversement, degré dans la tonalité, mineur harmonique compris).
+- Documentation dans [Setup technique](/chorals-orgue/pieces/setup-technique/#assistant-dharmonie), avec les deux réglages GrandOrgue à faire une fois (MIDI-learn du Récit sur le canal 3, suppression de l'écoute directe du Komplete Kontrol).
+
 ## 2026-04-24
 
 ### Page [BWV 939 — Petit Prélude en Do majeur](/chorals-orgue/pieces/bwv939/)

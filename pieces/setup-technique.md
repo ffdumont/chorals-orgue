@@ -104,7 +104,7 @@ flowchart LR
 |---|---|---|
 | Grand Orgue | 2 | 1 |
 | Pédale | 1 | 0 |
-| Récit expressif | (non mappé) | — |
+| Récit expressif | 3 (à apprendre, voir [Assistant d'harmonie](#assistant-dharmonie)) | 2 |
 
 Le Récit n'est pas mappé au niveau clavier car les exemples pédagogiques n'en ont pas besoin, mais ses **jeux** le sont et peuvent servir à colorer la sonorité via les couplers.
 
@@ -184,6 +184,43 @@ Pipeline complet qui enregistre tous les exemples du site en MP3. Pour chaque pi
 6. Passe à la pièce suivante
 
 Le résultat : 5 fichiers MP3 dans `assets/audio/` produits sans aucune intervention manuelle.
+
+## Assistant d'harmonie
+
+`scripts/harmonie.py` se place entre un clavier MIDI (Komplete Kontrol 61) et GrandOrgue pour étudier les accords **avec un seul clavier et sans pédalier** : la main droite joue au Grand Orgue, la main gauche au Récit, et la Pédale suit automatiquement la fondamentale de l'accord tenu à gauche. La console affiche l'accord reconnu, son renversement et son degré dans la tonalité.
+
+```mermaid
+flowchart LR
+    KK["Komplete Kontrol 61<br/>(entrée MIDI)"] --> S["scripts/harmonie.py"]
+    S -->|"canal 2 : main droite"| GO["Grand Orgue"]
+    S -->|"canal 3 : main gauche"| REC["Récit"]
+    S -->|"canal 1 : basse auto"| PED["Pédale"]
+    S -->|"canal 16 : CC 61"| BX["Boîte du Récit"]
+    S --> T["Console : accord,<br/>renversement, degré"]
+```
+
+| Commande | Effet |
+|---|---|
+| `uv run scripts/harmonie.py --list` | liste les ports MIDI (`*` = port retenu) |
+| `uv run scripts/harmonie.py --tonalite do` | jeu normal, degrés en do majeur (`sol`, `sib`, `fa#`, `re-mineur`…) |
+| `--basse reelle` | la Pédale joue la note la plus grave plutôt que la fondamentale (pour entendre les renversements) |
+| `--sans-pedale` | pas de basse automatique |
+| `--gauche-go` | repli : main gauche au Grand Orgue tant que le Récit n'est pas mappé |
+| `--split 55` | déplace le point de partage (note MIDI, défaut 60 = do central) |
+| `--stops fonde` | autre registration de départ (défaut : Flûte harm. 8 au GO, Flûte 8 au Récit, Soubasse 16) |
+| `--cc-expression 11` | CC de la pédale d'expression du clavier, routé vers la boîte du Récit (CC 61) |
+| `--intervalles` | affiche aussi les notes seules et les intervalles |
+| `--selftest` | vérifie l'analyse d'accords sans matériel |
+
+Règles de la basse automatique : un nouvel accord reconnu relâche l'ancienne basse puis joue la nouvelle ; un intervalle ou un accord non reconnu garde la basse en cours (on peut poser l'accord note par note) ; plus aucune note à gauche relâche la basse. Dans les cas ambigus (la-do-mi-sol), la lecture dont la fondamentale est à la basse est privilégiée. En mineur, le VII naturel et le vii° harmonique sont tous deux reconnus.
+
+### Configuration GrandOrgue (une fois)
+
+1. **GrandOrgue ne doit écouter que `loopMIDI Port`.** Le clavier Grand Orgue avait aussi un évènement MIDI venant directement de `KOMPLETE KONTROL - 1` (canal 1) : à supprimer (clic droit sur le clavier GO → MIDI → retirer l'évènement KOMPLETE KONTROL), sinon chaque note de la main droite sonne deux fois et la main gauche sonne aussi au GO.
+2. **MIDI-learn du Récit sur le canal 3** : lancer `uv run scripts/harmonie.py --learn-recit` (un do toutes les 1,5 s sur le canal 3), puis dans GrandOrgue clic droit sur le clavier du Récit → MIDI → « Attendre évènement MIDI ». Arrêter le script (Ctrl+C), valider, `File > Save`, et recopier le `.cmb` dans `D:/GrandOrgue/Settings/backup-midi-mapping-sjdl.cmb`.
+3. **Logiciel Komplete Kontrol fermé** (conflit ASIO) : le clavier sert de simple contrôleur MIDI.
+
+Le tout premier accord après l'ouverture de GrandOrgue peut tomber dans le vide (cold start audio) : sans conséquence en jeu live.
 
 ## Génération des partitions PNG
 
