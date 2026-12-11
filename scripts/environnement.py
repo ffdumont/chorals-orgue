@@ -77,3 +77,24 @@ def ouvrir_port_loopmidi():
     """Ouvre et renvoie la sortie mido vers le port loopMIDI."""
     import mido
     return mido.open_output(port_loopmidi())
+
+
+MOTIF_CLAVIER = 'KONTROL'
+
+
+def port_clavier(motif=None):
+    """Nom du port d'entree du clavier MIDI (Komplete Kontrol par defaut),
+    cherche par motif sans tenir compte de la casse. Variable d'environnement
+    CLAVIER_PORT pour forcer un nom exact."""
+    import mido
+    force = os.environ.get('CLAVIER_PORT')
+    if force:
+        return force
+    motif = motif or MOTIF_CLAVIER
+    noms = mido.get_input_names()
+    for n in noms:
+        if motif.lower() in n.lower():
+            return n
+    raise RuntimeError(
+        f'Aucune entree MIDI contenant "{motif}". Entrees disponibles : {noms}. '
+        f'Brancher le clavier, ou definir la variable CLAVIER_PORT.')
