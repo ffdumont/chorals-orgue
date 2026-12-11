@@ -216,7 +216,7 @@ Règles de la basse automatique : un nouvel accord reconnu relâche l'ancienne b
 
 ### Configuration GrandOrgue (une fois)
 
-1. **GrandOrgue ne doit écouter que `loopMIDI Port`.** Le clavier Grand Orgue avait aussi un évènement MIDI venant directement de `KOMPLETE KONTROL - 1` (canal 1) : à supprimer (clic droit sur le clavier GO → MIDI → retirer l'évènement KOMPLETE KONTROL), sinon chaque note de la main droite sonne deux fois et la main gauche sonne aussi au GO.
+1. **Pendant l'assistant, GrandOrgue ne doit écouter que `loopMIDI Port`.** Le clavier Grand Orgue a aussi un évènement MIDI qui vient directement de `KOMPLETE KONTROL - 1` (canal 1), pour jouer au clavier sans script. Ne pas le supprimer : désactiver plutôt l'entrée `KOMPLETE KONTROL` dans les périphériques MIDI de GrandOrgue (Audio/MIDI > MIDI devices) pendant qu'on utilise `harmonie.py`, et la réactiver ensuite pour le jeu direct. Sinon, chaque note de la main droite sonne deux fois, la main gauche sonne aussi au GO, et GrandOrgue peut garder le port du clavier occupé.
 2. **MIDI-learn du Récit sur le canal 3** : lancer `uv run scripts/harmonie.py --learn-recit` (un do toutes les 1,5 s sur le canal 3), puis dans GrandOrgue clic droit sur le clavier du Récit → MIDI → « Attendre évènement MIDI ». Arrêter le script (Ctrl+C), valider, `File > Save`, et recopier le `.cmb` dans `D:/GrandOrgue/Settings/backup-midi-mapping-sjdl.cmb`.
 3. **Logiciel Komplete Kontrol fermé** (conflit ASIO) : le clavier sert de simple contrôleur MIDI.
 

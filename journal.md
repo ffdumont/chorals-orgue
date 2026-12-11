@@ -14,7 +14,7 @@ Cette page recense les ajouts et modifications notables apportés au wiki : nouv
 ### Assistant d'harmonie temps réel (outil, issue #1)
 
 - Nouveau script [scripts/harmonie.py](https://github.com/ffdumont/chorals-orgue/blob/main/scripts/harmonie.py) pour étudier les accords sur l'orgue de Saint-Jean-de-Luz avec un seul clavier MIDI et sans pédalier : main droite au Grand Orgue, main gauche au Récit, Soubasse qui suit la fondamentale de l'accord, et affichage en console de l'accord reconnu (nom en français, renversement, degré dans la tonalité, mineur harmonique compris).
-- Documentation dans [Setup technique](/chorals-orgue/pieces/setup-technique/#assistant-dharmonie), avec les deux réglages GrandOrgue à faire une fois (MIDI-learn du Récit sur le canal 3, suppression de l'écoute directe du Komplete Kontrol).
+- Documentation dans [Setup technique](/chorals-orgue/pieces/setup-technique/#assistant-dharmonie), avec les deux réglages GrandOrgue à faire une fois (MIDI-learn du Récit sur le canal 3, désactivation de l'entrée directe du Komplete Kontrol pendant l'assistant).
 
 ## 2026-04-24
 

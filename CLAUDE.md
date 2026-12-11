@@ -184,7 +184,7 @@ Le push sur `main` déclenche le rebuild GitHub Pages automatiquement.
 
 ## Points d'attention (pièges connus)
 
-- **Double jeu avec le Komplete Kontrol** : GrandOrgue ne doit écouter que `loopMIDI Port`. Le clavier GO avait un 2e évènement MIDI venant directement de `KOMPLETE KONTROL - 1` (canal 1) : avec `harmonie.py`, chaque note sonnerait deux fois. À retirer dans GrandOrgue.
+- **Double jeu avec le Komplete Kontrol** : le clavier GO a un 2e évènement MIDI qui vient directement de `KOMPLETE KONTROL - 1` (canal 1), voulu pour jouer au clavier sans script. Avec `harmonie.py`, chaque note sonnerait deux fois : désactiver l'entrée `KOMPLETE KONTROL` dans Audio/MIDI > MIDI devices de GrandOrgue pendant l'assistant (ne pas supprimer l'évènement), puis la réactiver.
 - **Ctrl+C et mido sous Windows** : `for msg in port` / `receive()` bloquant n'est pas interruptible par Ctrl+C. `harmonie.py` utilise le mode callback de mido et une boucle principale qui dort.
 - **Conflit ASIO** : si Komplete Kontrol ou un autre logiciel utilise Realtek ASIO en exclusif, GrandOrgue ne pourra pas sortir de son. Solution : fermer l'autre logiciel ou basculer sur WASAPI.
 - **Session RDP** : après une session Bureau à distance, le driver audio est parfois "perdu" par GrandOrgue. Solution : Audio/MIDI > Audio Settings > OK (force la réinitialisation).
