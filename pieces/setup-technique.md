@@ -211,6 +211,10 @@ flowchart LR
 | `--cc-expression 11` | CC de la pédale d'expression du clavier, routé vers la boîte du Récit (CC 61) |
 | `--intervalles` | affiche aussi les notes seules et les intervalles |
 | `--selftest` | vérifie l'analyse d'accords sans matériel |
+| `--midi FICHIER.mid` | **sans clavier** : joue le fichier à travers l'assistant, vers GrandOrgue (main gauche = notes sous le partage, canal indifférent) |
+| `--rendre ENTREE.mid SORTIE.mid` | **sans matériel** : écrit ce que l'assistant produit (pistes Grand Orgue / Récit / Pédale) et liste les accords |
+
+Les tutoriels (ex. [enchaînements en do]({{ '/pieces/harmonie/' | relative_url }})) sont fabriqués par `uv run scripts/build_harmonie.py` à partir d'une suite d'accords écrite dans le script. Il produit le fichier « joué au clavier » (`assets/midi/<clé>_clavier.mid`), son rendu à trois portées (`assets/midi/<clé>.mid`) et la partition MusicXML avec les degrés sous la pédale. La capture vidéo joue ensuite le fichier clavier à travers l'assistant : `uv run scripts/record_all_videos.py harmonie_do`.
 
 Règles de la basse automatique : un nouvel accord reconnu relâche l'ancienne basse puis joue la nouvelle ; un intervalle ou un accord non reconnu garde la basse en cours (on peut poser l'accord note par note) ; plus aucune note à gauche relâche la basse. Dans les cas ambigus (la-do-mi-sol), la lecture dont la fondamentale est à la basse est privilégiée. En mineur, le VII naturel et le vii° harmonique sont tous deux reconnus.
 

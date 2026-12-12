@@ -16,6 +16,8 @@ Usage :
     uv run scripts/harmonie.py --gauche-go          # tant que le Recit n'est pas mappe
     uv run scripts/harmonie.py --learn-recit        # aide au MIDI-learn du Recit
     uv run scripts/harmonie.py --selftest
+    uv run scripts/harmonie.py --midi assets/midi/harmonie_do_clavier.mid --tonalite do
+    uv run scripts/harmonie.py --rendre entree.mid sortie.mid --tonalite do
 
 La logique d'analyse (analyser, BasseAuto, lire_tonalite) est faite de
 fonctions pures, testables sans materiel (--selftest).
@@ -261,8 +263,9 @@ class Assistant:
 
     def __init__(self, out, stops=None, split=SPLIT, canal_gauche=CANAL_RECIT,
                  basse=None, tonalite=None, cc_expression=(CC_EXPRESSION,),
-                 boite=BOITE_RECIT, intervalles=False):
+                 boite=BOITE_RECIT, intervalles=False, bavard=True):
         self.out = out
+        self.bavard = bavard        # False : pas d'affichage (rendu hors ligne)
         self.stops = stops
         self.split = split
         self.canal_gauche = canal_gauche
@@ -314,7 +317,8 @@ class Assistant:
                 and not self.intervalles:
             return
         if accord.texte != self.dernier:
-            print(accord.texte, flush=True)
+            if self.bavard:
+                print(accord.texte, flush=True)
             self.dernier = accord.texte
 
     def tout_couper(self):
@@ -327,6 +331,127 @@ class Assistant:
         if self.basse:
             self.basse.note = None
         self.gauche.clear()
+
+
+# ------------------------------------------------------------------ sans clavier : fichier MIDI
+# Un fichier MIDI « joue au clavier » (une seule portee de notes, main gauche
+# sous le partage, main droite au-dessus, canal indifferent) remplace le
+# Komplete Kontrol. Deux usages :
+#   - simuler() : en direct vers GrandOrgue, comme si on jouait (capture video) ;
+#   - rendre()  : hors ligne, ecrit le resultat a 3 portees (GO / Recit / Pedale)
+#                 qui sert de partition et de base a la synchro.
+
+class _Collecteur:
+    """Tient lieu de port de sortie : garde les messages au lieu de les envoyer."""
+
+    def __init__(self):
+        self.messages = []
+
+    def send(self, msg):
+        self.messages.append(msg)
+
+
+def _sans_eclairs(msgs):
+    """Retire les notes allumees puis eteintes dans le meme instant : un etat
+    intermediaire de la main gauche (ex. si-re-fa avant le sol de V7) peut
+    faire changer la pedale pendant 0 ms. Inaudible en direct, mais ces notes
+    de duree nulle n'ont rien a faire dans une partition."""
+    garde = list(msgs)
+    i = 0
+    while i < len(garde):
+        m = garde[i]
+        if m.type == 'note_on' and m.velocity > 0:
+            j = next((j for j in range(i + 1, len(garde))
+                      if garde[j].type in ('note_on', 'note_off')
+                      and garde[j].channel == m.channel and garde[j].note == m.note), None)
+            if j is not None and (garde[j].type == 'note_off' or garde[j].velocity == 0):
+                del garde[j]
+                del garde[i]
+                continue
+        i += 1
+    return garde
+
+
+def _relachements_d_abord(msgs):
+    """Dans un meme instant : relacher avant d'appuyer (jeu lie)."""
+    return sorted(msgs, key=lambda m: m.type == 'note_on' and m.velocity > 0)
+
+
+NOMS_PISTES = {CANAL_GO: 'Grand Orgue', CANAL_RECIT: 'Récit', CANAL_PEDALE: 'Pédale'}
+
+
+def rendre(entree, sortie=None, tonalite=None, basse='fondamentale',
+           canal_gauche=CANAL_RECIT, split=SPLIT):
+    """Fait passer le fichier `entree` (chemin ou mido.MidiFile) dans
+    l'assistant, sans materiel. Ecrit `sortie` (si donne) : une piste par
+    clavier, memes ticks et meme tempo que l'entree.
+    Renvoie [(tick, note de pedale, Accord)] pour chaque nouvelle note de pedale."""
+    import mido
+    src = entree if isinstance(entree, mido.MidiFile) else mido.MidiFile(entree)
+    col = _Collecteur()
+    assistant = Assistant(col, split=split, canal_gauche=canal_gauche,
+                          basse=BasseAuto(basse) if basse else None,
+                          tonalite=tonalite, bavard=False)
+
+    par_tick, metas, tick = {}, [], 0
+    for msg in mido.merge_tracks(src.tracks):
+        tick += msg.time
+        if msg.type in ('note_on', 'note_off'):
+            par_tick.setdefault(tick, []).append(msg)
+        elif msg.type in ('set_tempo', 'time_signature', 'key_signature'):
+            metas.append((tick, msg))
+
+    produits, accords = [], []
+    for tick in sorted(par_tick):
+        avant = len(col.messages)
+        for msg in _relachements_d_abord(par_tick[tick]):
+            assistant.recevoir(msg)
+        nouveaux = _sans_eclairs(col.messages[avant:])
+        produits += [(tick, m) for m in nouveaux]
+        for m in nouveaux:
+            if m.channel == CANAL_PEDALE and m.type == 'note_on' and m.velocity > 0:
+                accords.append((tick, m.note, analyser(assistant.gauche, tonalite)))
+
+    if sortie:
+        out = mido.MidiFile(ticks_per_beat=src.ticks_per_beat)
+        out.tracks.append(_piste(metas, 'Tempo'))
+        canaux = [CANAL_GO, CANAL_RECIT, CANAL_PEDALE]
+        for canal in canaux:
+            evts = [(t, m) for t, m in produits if m.channel == canal]
+            if evts:
+                out.tracks.append(_piste(evts, NOMS_PISTES[canal]))
+        out.save(sortie)
+    return accords
+
+
+def _piste(evts, nom):
+    """[(tick absolu, msg)] -> MidiTrack en temps relatifs."""
+    import mido
+    piste = mido.MidiTrack([mido.MetaMessage('track_name', name=nom, time=0)])
+    precedent = 0
+    for t, m in evts:
+        piste.append(m.copy(time=t - precedent))
+        precedent = t
+    piste.append(mido.MetaMessage('end_of_track', time=0))
+    return piste
+
+
+def simuler(chemin, assistant):
+    """Joue le fichier en temps reel a travers l'assistant (vers GrandOrgue)."""
+    import mido
+    for msg in mido.MidiFile(chemin).play():
+        if msg.type in ('note_on', 'note_off'):
+            assistant.recevoir(msg)
+
+
+def chiffrage_court(accord):
+    """'Sol7', 'La m', 'Si°'... pour une etiquette sous la partition."""
+    suffixes = {'majeur': '', 'mineur': ' m', 'diminué': '°', 'augmenté': '+',
+                'septième de dominante': '7', 'majeur septième': ' maj7',
+                'mineur septième': ' m7', 'demi-diminué': ' ø7',
+                'septième diminuée': '°7', 'sus2': ' sus2', 'sus4': ' sus4',
+                'septième sans quinte': '7', 'sixte ajoutée': ' 6'}
+    return accord.nom + suffixes.get(accord.qualite, '')
 
 
 # ------------------------------------------------------------------ commandes
@@ -390,7 +515,7 @@ def jouer(args):
     from stops_control_sjdl import Stops
 
     tonalite = lire_tonalite(args.tonalite) if args.tonalite else None
-    entree = port_clavier(args.clavier)
+    entree = f'fichier {args.midi}' if args.midi else port_clavier(args.clavier)
     sortie = port_loopmidi()
     out = mido.open_output(sortie)
     stops = Stops(out)
@@ -409,6 +534,18 @@ def jouer(args):
     print(f'Partage à la note {args.split} : gauche -> {gauche}, droite -> Grand Orgue ; '
           f'pédale : {pedale}' + (f' ; tonalité : {tonalite.nom}' if tonalite else ''))
     print('Ctrl+C pour quitter.\n')
+
+    if args.midi:
+        try:
+            simuler(args.midi, assistant)
+            time.sleep(1.0)
+        except KeyboardInterrupt:
+            pass
+        finally:
+            assistant.tout_couper()
+            out.close()
+            print('\nFin du fichier : toutes les notes coupées.')
+        return
 
     # Mode callback : le traitement se fait a la reception, dans le thread de
     # rtmidi, sans file d'attente. La boucle principale ne fait que dormir, ce
@@ -507,6 +644,26 @@ def selftest():
     echecs += not ok
     print(f"{'ok  ' if ok else 'ECHEC'} basse réelle, do 1er renv. -> {ev}")
 
+    # rendu hors ligne : ii -> V7 -> I en do, main droite re-sol-do ; le si
+    # pose avant le sol fait passer la gauche par si-re-fa (vii°) : la pedale
+    # si qui en resulte dure 0 tick et doit disparaitre du rendu.
+    import mido
+    f = mido.MidiFile(ticks_per_beat=480)
+    p = mido.MidiTrack()
+    f.tracks.append(p)
+    def on(n, t=0): p.append(mido.Message('note_on', note=n, velocity=90, time=t))
+    def off(n, t=0): p.append(mido.Message('note_off', note=n, velocity=0, time=t))
+    for n in (50, 53, 57, 74): on(n)
+    off(57, 960); off(74); on(47); on(55); on(71)          # V7 : si avant sol
+    off(47, 960); off(50); off(53); off(71); on(48); on(52); on(72)   # I (sol tenu)
+    for n in (48, 52, 55, 72): off(n, 960 if n == 48 else 0)
+    acc = rendre(f, None, do)
+    pedale = [(t, n) for t, n, _ in acc]
+    degres = [a.degre for _, _, a in acc]
+    ok = pedale == [(0, 38), (960, 43), (1920, 36)] and degres == ['ii', 'V7', 'I']
+    echecs += not ok
+    print(f"{'ok  ' if ok else 'ECHEC'} rendu ii-V7-I : pédale {pedale}, {degres}")
+
     print(f'\n{"Tout passe." if not echecs else f"{echecs} échec(s)."}')
     return echecs == 0
 
@@ -540,8 +697,27 @@ def main():
                     help=f'boîte expressive pilotée (défaut {BOITE_RECIT} = Récit)')
     ap.add_argument('--intervalles', action='store_true',
                     help='affiche aussi les notes seules et les intervalles')
+    ap.add_argument('--midi', metavar='FICHIER',
+                    help='sans clavier : joue ce .mid à travers l\'assistant, vers GrandOrgue')
+    ap.add_argument('--rendre', nargs=2, metavar=('ENTREE', 'SORTIE'),
+                    help='sans matériel : écrit le résultat (GO / Récit / Pédale) de ENTREE '
+                         'dans SORTIE et affiche les accords')
     args = ap.parse_args()
 
+    if args.rendre:
+        import mido
+        tonalite = lire_tonalite(args.tonalite) if args.tonalite else None
+        entree = mido.MidiFile(args.rendre[0])
+        accords = rendre(entree, args.rendre[1], tonalite,
+                         None if args.sans_pedale else args.basse,
+                         CANAL_GO if args.gauche_go else CANAL_RECIT, args.split)
+        tempo = next((m.tempo for m in mido.merge_tracks(entree.tracks)
+                      if m.type == 'set_tempo'), 500_000)
+        for tick, note, accord in accords:
+            t = mido.tick2second(tick, entree.ticks_per_beat, tempo)
+            print(f'{t:6.2f} s  pédale {note}  {accord.texte if accord else ""}')
+        print(f'-> {args.rendre[1]}')
+        return
     if args.selftest:
         sys.exit(0 if selftest() else 1)
     if args.list:

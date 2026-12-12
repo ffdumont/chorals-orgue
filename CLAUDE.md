@@ -109,9 +109,9 @@ Extrait rapide :
 ## Écrans
 
 - Écran 1 (primary) = 1920×1080 à l'offset (0, 0) — console Claude / navigateur
-- **Écran 2** = 1920×1080 à l'offset (1920, 1) — **GrandOrgue doit rester visible et non-recouvert pendant la capture vidéo**
+- **Écran 2** = 1920×1080 à l'offset (1920, 0) — **GrandOrgue doit rester visible et non-recouvert pendant la capture vidéo**
 
-Les coordonnées sont codées en dur dans `record_video.py` (constantes `SCREEN_OFFSET_X`, etc.). Si le setup change, éditer ce fichier.
+`record_video.py` capture l'écran 2 par défaut ; `CAPTURE_X=0` (et `CAPTURE_Y`) pour filmer un autre écran, ex. GrandOrgue en plein écran sur l'écran 1. La zone doit tenir dans l'écran : sinon (ou en Bureau à distance, qui ne présente qu'un écran) gdigrab refuse de démarrer, et la capture s'arrête aussitôt avec le message de ffmpeg.
 
 ## Workflows typiques
 
