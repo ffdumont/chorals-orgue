@@ -196,6 +196,19 @@ def play_bwv939():
         if not msg.is_meta:
             out.send(msg)
 
+def play_harmonie_do():
+    """Assistant d'harmonie, sans clavier : le fichier « joue au clavier »
+    passe dans l'assistant (partage, basse automatique), en direct vers
+    GrandOrgue. Les accords reconnus s'affichent dans la console.
+    La partition et la synchro viennent de harmonie_do.mid (build_harmonie.py),
+    rendu hors ligne du meme fichier : memes instants d'attaque."""
+    from harmonie import Assistant, BasseAuto, lire_tonalite, simuler
+    assistant = Assistant(out, basse=BasseAuto(), tonalite=lire_tonalite('do'))
+    try:
+        simuler(os.path.join(MIDI_DIR, 'harmonie_do_clavier.mid'), assistant)
+    finally:
+        assistant.tout_couper()
+
 # ============ Run ============
 
 if __name__ == '__main__':
@@ -239,6 +252,10 @@ if __name__ == '__main__':
         # BWV 939 : petit prelude didactique pour clavier, pas de pedale.
         # Registration 'doux' = Flute harmonique 8 + Bourdon 8.
         ('bwv939', play_bwv939, ['GO_flute8', 'GO_bourdon8'], (), 1.5),
+        # Assistant d'harmonie : une flute par clavier (main droite au GO,
+        # main gauche au Recit -- MIDI-learn du Recit requis -- pedale auto).
+        ('harmonie_do', play_harmonie_do,
+         ['GO_flute_harmonique8', 'REC_flute8', 'PED_soubasse16'], (), 2.0),
     ]
 
     if only:

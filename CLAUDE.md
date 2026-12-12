@@ -24,7 +24,7 @@ L'utilisateur est **@ffdumont** (François Dumont, francois.dumont1@gmail.com), 
 - Dépendances Python : `mido`, `python-rtmidi`, `soundcard`, `soundfile`, `numpy`, `pyyaml`, `google-api-python-client`, `google-auth-oauthlib`, `google-auth-httplib2`
 - **ffmpeg** (winget `Gyan.FFmpeg.Essentials`, dans le PATH) : capture écran (gdigrab) + mux audio/vidéo
 - **MuseScore 4** (winget `Musescore.Musescore`, `C:/Program Files/MuseScore 4/bin/MuseScore4.exe`) : génère les PNG de partitions depuis MIDI
-- **Aucun chemin propre à la machine dans les scripts** : tout passe par `scripts/environnement.py` (racine du dépôt, ffmpeg, MuseScore, port loopMIDI). Variables d'environnement `FFMPEG`, `MUSESCORE`, `LOOPMIDI_PORT` pour forcer une valeur.
+- **Aucun chemin propre à la machine dans les scripts** : tout passe par `scripts/environnement.py` (racine du dépôt, ffmpeg, MuseScore, port loopMIDI, port du clavier). Variables d'environnement `FFMPEG`, `MUSESCORE`, `LOOPMIDI_PORT`, `CLAVIER_PORT` pour forcer une valeur.
 - **gcloud** CLI installé pour gérer le projet GCP `chorals-orgue-yt` (auth `francois.dumont1@gmail.com`)
 
 ## Arborescence
@@ -48,6 +48,7 @@ chorals-orgue/
     ├── stops_control_sjdl.py   # Module : table CC_STOPS + classe Stops (Saint-Jean-de-Luz)
     ├── stops_control_begard.py # Idem pour l'orgue de Bégard
     ├── play_midi.py            # CLI : joue un .mid sur loopMIDI
+    ├── harmonie.py             # Assistant d'harmonie temps réel : clavier KK → GO/Récit/Pédale auto + accords
     ├── humanize.py             # Applique jitter + articulation à un .mid
     ├── demo_registration.py    # Démo avec registration dynamique
     ├── record_all.py           # LEGACY : ancien pipeline MP3 (plus utilisé)
@@ -94,7 +95,7 @@ Ces éléments sont **obligatoires pour faire tourner les scripts** mais ne sont
 **Claviers** (Note On/Off) :
 - Grand Orgue = canal MIDI 2 (mido `channel=1`)
 - Pédale = canal MIDI 1 (mido `channel=0`)
-- Récit = non mappé
+- Récit = canal MIDI 3 (mido `channel=2`), MIDI-learn à faire avec `harmonie.py --learn-recit` (utilisé par l'assistant d'harmonie)
 
 **Jeux** : tous sur canal MIDI 16 (mido `channel=15`), Control Change avec valeur 127 (toggle ON/OFF à chaque envoi). Liste complète dans [scripts/stops_control_sjdl.py](scripts/stops_control_sjdl.py) et documentée dans [pieces/setup-technique.md](pieces/setup-technique.md).
 
@@ -103,13 +104,14 @@ Extrait rapide :
 - CC 27-30 = jeux Récit (Flûte 8, Flûte 4, Plein-jeu III, Trompette 8)
 - CC 31 = Tremblant
 - CC 40-44 = jeux Pédale (Soubasse 16, Flûte 8, Bourdon 8, Flûte 4, Flûte 2)
+- CC 60 / 61 = boîtes expressives `left` (GO, Enclosure016) / `right` (**Récit**, Enclosure017)
 
 ## Écrans
 
 - Écran 1 (primary) = 1920×1080 à l'offset (0, 0) — console Claude / navigateur
-- **Écran 2** = 1920×1080 à l'offset (1920, 1) — **GrandOrgue doit rester visible et non-recouvert pendant la capture vidéo**
+- **Écran 2** = 1920×1080 à l'offset (1920, 0) — **GrandOrgue doit rester visible et non-recouvert pendant la capture vidéo**
 
-Les coordonnées sont codées en dur dans `record_video.py` (constantes `SCREEN_OFFSET_X`, etc.). Si le setup change, éditer ce fichier.
+`record_video.py` capture l'écran 2 par défaut ; `CAPTURE_X=0` (et `CAPTURE_Y`) pour filmer un autre écran, ex. GrandOrgue en plein écran sur l'écran 1. La zone doit tenir dans l'écran : sinon (ou en Bureau à distance, qui ne présente qu'un écran) gdigrab refuse de démarrer, et la capture s'arrête aussitôt avec le message de ffmpeg.
 
 ## Workflows typiques
 
@@ -182,6 +184,8 @@ Le push sur `main` déclenche le rebuild GitHub Pages automatiquement.
 
 ## Points d'attention (pièges connus)
 
+- **Double jeu avec le Komplete Kontrol** : le clavier GO a un 2e évènement MIDI qui vient directement de `KOMPLETE KONTROL - 1` (canal 1), voulu pour jouer au clavier sans script. Avec `harmonie.py`, chaque note sonnerait deux fois : désactiver l'entrée `KOMPLETE KONTROL` dans Audio/MIDI > MIDI devices de GrandOrgue pendant l'assistant (ne pas supprimer l'évènement), puis la réactiver.
+- **Ctrl+C et mido sous Windows** : `for msg in port` / `receive()` bloquant n'est pas interruptible par Ctrl+C. `harmonie.py` utilise le mode callback de mido et une boucle principale qui dort.
 - **Conflit ASIO** : si Komplete Kontrol ou un autre logiciel utilise Realtek ASIO en exclusif, GrandOrgue ne pourra pas sortir de son. Solution : fermer l'autre logiciel ou basculer sur WASAPI.
 - **Session RDP** : après une session Bureau à distance, le driver audio est parfois "perdu" par GrandOrgue. Solution : Audio/MIDI > Audio Settings > OK (force la réinitialisation).
 - **Disque C: tendu** : éviter de stocker de nouveaux gros fichiers sur C:. Les échantillons d'orgue et les données GrandOrgue doivent rester sur D:.

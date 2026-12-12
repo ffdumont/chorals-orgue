@@ -66,9 +66,12 @@ def detect_first_onset(audio, sample_rate, threshold_db=-40.0,
     idx = int(np.argmax(above))
     return (skip_samples + idx) / sample_rate
 
-# Ecran 2 (GrandOrgue) d'apres System.Windows.Forms.Screen
-SCREEN_OFFSET_X = 1920
-SCREEN_OFFSET_Y = 1
+# Zone capturee : l'ecran ou se trouve GrandOrgue, d'apres
+# System.Windows.Forms.Screen. Par defaut l'ecran 2, a droite de l'ecran 1.
+# CAPTURE_X=0 (et CAPTURE_Y) pour en filmer un autre, ex. l'ecran 1.
+# La zone doit tenir dans l'ecran, sinon gdigrab refuse de demarrer.
+SCREEN_OFFSET_X = int(os.environ.get('CAPTURE_X', 1920))
+SCREEN_OFFSET_Y = int(os.environ.get('CAPTURE_Y', 0))
 SCREEN_WIDTH = 1920
 SCREEN_HEIGHT = 1080
 VIDEO_FPS = 30
@@ -118,8 +121,19 @@ class VideoRecorder:
         ]
         self.ffmpeg_proc = subprocess.Popen(
             cmd, stdin=subprocess.PIPE,
-            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+            stdout=subprocess.DEVNULL, stderr=subprocess.PIPE,
         )
+        # gdigrab refuse une zone qui deborde de l'ecran (ou un ecran absent,
+        # ex. en Bureau a distance) : ffmpeg s'arrete aussitot. Le dire
+        # maintenant plutot qu'a l'assemblage final.
+        time.sleep(0.5)
+        if self.ffmpeg_proc.poll() is not None:
+            err = self.ffmpeg_proc.stderr.read().decode(errors='replace').strip()
+            raise RuntimeError(
+                f'capture d\'écran impossible ({SCREEN_WIDTH}x{SCREEN_HEIGHT} '
+                f'en {SCREEN_OFFSET_X},{SCREEN_OFFSET_Y}) : {err.splitlines()[-1] if err else "?"}')
+        # La suite de stderr n'est plus lue : ne pas laisser le tube se remplir
+        threading.Thread(target=self.ffmpeg_proc.stderr.read, daemon=True).start()
 
         # Audio : thread soundcard
         self.audio_buffer = []
